@@ -241,8 +241,17 @@ public class AlquilerServiceImpl implements AlquilerService {
 				throw new ReglaNegocioException("La túnica %s está reservada para otro hermano".formatted(tunica.getCodigo()));
 			}
 		} else if (tunica.getEstado() != EstadoTunicaEnum.DISPONIBLE) {
-			throw new ReglaNegocioException("La túnica %s no está disponible (%s)".formatted(tunica.getCodigo(),
-					tunica.getEstado().name().toLowerCase().replace('_', ' ')));
+			throw new ReglaNegocioException("La túnica %s no está disponible: %s".formatted(tunica.getCodigo(),
+					switch (tunica.getEstado()) {
+						case ALQUILADA -> "ya está entregada";
+						case EN_REVISION -> "está en revisión";
+						case EN_REPARACION -> "está en reparación";
+						case INCOMPLETA -> "le faltan piezas";
+						case NO_DEVUELTA -> "no se ha devuelto";
+						case PROPIEDAD_HERMANO -> "es propiedad de un hermano";
+						case BAJA -> "está dada de baja";
+						default -> tunica.getEstado().name();
+					}));
 		}
 
 		if (reservaDelHermano != null) {

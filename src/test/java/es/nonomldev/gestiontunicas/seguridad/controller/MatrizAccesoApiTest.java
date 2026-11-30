@@ -38,6 +38,8 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import es.nonomldev.gestiontunicas.alquiler.service.AlquilerService;
+import es.nonomldev.gestiontunicas.alquiler.service.SituacionHermanoService;
 import es.nonomldev.gestiontunicas.comun.config.WebConfig;
 import es.nonomldev.gestiontunicas.comun.exception.ManejadorErrores;
 import es.nonomldev.gestiontunicas.configuracion.service.ConfiguracionService;
@@ -74,6 +76,7 @@ class MatrizAccesoApiTest {
 	private static final Set<String> CONSULTA_CONFIGURACION = Set.of("ADMIN", "PRIOSTE", "MAYORDOMO", "SECRETARIO");
 	private static final Set<String> GESTION_REPARTO = Set.of("ADMIN", "PRIOSTE");
 	private static final Set<String> CONSULTA_REPARTO = Set.of("ADMIN", "PRIOSTE", "MAYORDOMO", "SECRETARIO");
+	private static final Set<String> ENTREGAS = Set.of("ADMIN", "PRIOSTE", "SECRETARIO", "CAPILLER");
 
 	private static final String USUARIO = """
 			{"username":"usuario.prueba","nombre":"Nombre","apellidos":"Apellidos","cargo":"CAPILLER",
@@ -101,6 +104,15 @@ class MatrizAccesoApiTest {
 			""".formatted(PERIODO, JORNADA, JORNADA, JORNADA);
 	private static final String CAMBIO_PERIODO = "{\"periodo\":%s,\"motivo\":\"Lo pide la Junta\"}".formatted(PERIODO);
 	private static final String PLANTILLA = "{\"plantillaId\":1}";
+	private static final String ENTREGA = """
+			{"hermanoId":1,"tunicaId":1,"alturaHermanoCm":150,"renovacionDeclarada":false,"enviarEmail":false}
+			""";
+	private static final String CAMBIO_TUNICA = """
+			{"tunicaNuevaId":2,"alturaHermanoCm":150,"revisionTunicaActual":[
+			 {"tipoPieza":"TUNICA","resultado":"CORRECTA"},{"tipoPieza":"CAPA","resultado":"CORRECTA"},
+			 {"tipoPieza":"ANTIFAZ","resultado":"CORRECTA"},{"tipoPieza":"CINGULO","resultado":"CORRECTA"},
+			 {"tipoPieza":"TALEGA","resultado":"CORRECTA"}]}
+			""";
 	private static final String CAMBIO_PASSWORD = "{\"passwordActual\":\"temporal-1234\",\"passwordNueva\":\"contrasena-nueva\"}";
 	private static final String LOGIN = "{\"username\":\"usuario.prueba\",\"password\":\"clave-de-prueba\"}";
 	private static final String REFRESH = "{\"refreshToken\":\"refresh-de-prueba\"}";
@@ -128,6 +140,7 @@ class MatrizAccesoApiTest {
 			new Endpoint("POST /api/v1/hermanos", 201, HERMANO, GESTION_HERMANOS),
 			new Endpoint("PUT /api/v1/hermanos/{id}", 200, CONTACTO, GESTION_HERMANOS),
 			new Endpoint("DELETE /api/v1/hermanos/{id}", 204, null, GESTION_HERMANOS),
+			new Endpoint("GET /api/v1/hermanos/{hermanoId}/situacion", 200, null, ROLES),
 
 			new Endpoint(SUBIDA_EXCEL, 201, null, GESTION_HERMANOS),
 			new Endpoint("GET /api/v1/hermanos/importaciones/{id}", 200, null, GESTION_HERMANOS),
@@ -170,6 +183,9 @@ class MatrizAccesoApiTest {
 			new Endpoint("GET /api/v1/repartos/{id}/periodo-devolucion/cambios", 200, null, CONSULTA_REPARTO),
 			new Endpoint("POST /api/v1/repartos/{id}/jornadas-extraordinarias", 201, JORNADA, GESTION_REPARTO),
 			new Endpoint("GET /api/v1/repartos/{id}/reservas", 200, null, CONSULTA_REPARTO),
+
+			new Endpoint("POST /api/v1/alquileres", 201, ENTREGA, ENTREGAS),
+			new Endpoint("POST /api/v1/alquileres/{id}/cambio", 201, CAMBIO_TUNICA, ENTREGAS),
 
 			new Endpoint(SUBIDA_PLANTILLA, 201, null, GESTION_REPARTO),
 			new Endpoint("GET /api/v1/plantillas-resguardo", 200, null, GESTION_REPARTO),
@@ -225,6 +241,12 @@ class MatrizAccesoApiTest {
 
 	@MockitoBean
 	private PlantillaResguardoService plantillaResguardoService;
+
+	@MockitoBean
+	private AlquilerService alquilerService;
+
+	@MockitoBean
+	private SituacionHermanoService situacionHermanoService;
 
 	/** La descarga de la plantilla necesita el nombre del fichero. */
 	@BeforeEach
@@ -307,7 +329,7 @@ class MatrizAccesoApiTest {
 	private void sinLlegarAlServicio() {
 		verifyNoInteractions(authService, usuarioService, rolService, hermanoService, importacionService, tunicaService,
 				importacionTunicasService, reparacionService, repartoService,
-				plantillaResguardoService, configuracionService);
+				plantillaResguardoService, configuracionService, alquilerService, situacionHermanoService);
 	}
 
 	private static Stream<Arguments> endpointYRol() {
@@ -323,7 +345,7 @@ class MatrizAccesoApiTest {
 	}
 
 	private static AbstractMockHttpServletRequestBuilder<?> peticion(Endpoint endpoint) {
-		String url = endpoint.ruta().replace("{id}", "1").replace("{filaId}", "1").replace("{tunicaId}", "1")
+		String url = endpoint.ruta().replace("{id}", "1").replace("{filaId}", "1").replace("{tunicaId}", "1").replace("{hermanoId}", "1")
 				.replace("{clave}", "reparto.tolerancia_medida_cm")
 				+ PARAMETROS.getOrDefault(endpoint.clave(), "");
 		if (SUBIDA_EXCEL.equals(endpoint.clave()) || SUBIDA_INVENTARIO.equals(endpoint.clave())) {
